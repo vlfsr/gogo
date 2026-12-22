@@ -12,6 +12,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.24.5'
           channel: 'stable'
 
       - name: Create Clean Flutter Project
@@ -20,7 +21,7 @@ jobs:
           rm -rf lib
           flutter create --project-name gogo .
           mv /tmp/main.dart lib/main.dart
-          flutter pub add zego_uikit_prebuilt_live_audio_room
+          flutter pub add zego_uikit_prebuilt_live_audio_room:^3.12.0
 
       - name: Configure Android Permissions & SDK
         run: |
