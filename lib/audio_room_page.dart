@@ -1,0 +1,106 @@
+import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:zego_uikit_prebuilt_live_audio_room/zego_uikit_prebuilt_live_audio_room.dart';
+
+const int zegoAppID = 793678180;
+const String zegoAppSign = '738a4f6171b68268437f2c276511508922f2685b8127029671288d2187250a47';
+
+class AudioRoomPage extends StatelessWidget {
+  final String roomId, hostId, userName;
+  final bool isHost;
+  const AudioRoomPage({super.key, required this.roomId, required this.hostId, required this.isHost, required this.userName});
+
+  void _giftSheet(BuildContext context) {
+    final gifts = [
+      {'name': 'وردة 🌹', 'cost': 10},
+      {'name': 'قلب ذهبي 💛', 'cost': 50},
+      {'name': 'تاج الملك 👑', 'cost': 200},
+      {'name': 'سيارة رياضية 🏎️', 'cost': 500},
+    ];
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1A1B36),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('إرسال هدية ودعم الغرفة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          GridView.builder(
+            shrinkWrap: true,
+            itemCount: gifts.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 2.4, crossAxisSpacing: 10, mainAxisSpacing: 10),
+            itemBuilder: (context, i) {
+              final g = gifts[i];
+              return ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF282A52)),
+                onPressed: () async {
+                  final uid = FirebaseAuth.instance.currentUser!.uid;
+                  final cost = g['cost'] as int;
+                  final ref = FirebaseFirestore.instance.collection('users').doc(uid);
+                  final cur = ((await ref.get()).data()?['coins'] ?? 0) as int;
+                  if (cur < cost) {
+                    if (ctx.mounted) {
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('رصيد الكوينزات غير كافٍ!')));
+                    }
+                    return;
+                  }
+                  await ref.update({'coins': FieldValue.increment(-cost)});
+                  if (hostId.isNotEmpty && hostId != uid) {
+                    await FirebaseFirestore.instance.collection('users').doc(hostId).update({'coins': FieldValue.increment(cost)});
+                  }
+                  if (ctx.mounted) {
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: Colors.amber.shade800, content: Text('تم إرسال ${g['name']} (-$cost كوين)!')));
+                  }
+                },
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text(g['name'] as String),
+                  Text('${g['cost']} كوين', style: const TextStyle(color: Colors.amber, fontSize: 12)),
+                ]),
+              );
+            },
+          ),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) async {
+        if (isHost) {
+          await FirebaseFirestore.instance.collection('rooms').doc(roomId).update({'isLive': false});
+        }
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Stack(children: [
+            ZegoUIKitPrebuiltLiveAudioRoom(
+              appID: zegoAppID,
+              appSign: zegoAppSign,
+              userID: uid,
+              userName: userName,
+              roomID: roomId,
+              config: isHost ? ZegoUIKitPrebuiltLiveAudioRoomConfig.host() : ZegoUIKitPrebuiltLiveAudioRoomConfig.audience(),
+            ),
+            Positioned(
+              bottom: 85,
+              right: 16,
+              child: FloatingActionButton(
+                heroTag: 'giftBtn',
+                backgroundColor: Colors.amber,
+                onPressed: () => _giftSheet(context),
+                child: const Icon(Icons.card_giftcard, color: Colors.black),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
