@@ -14,19 +14,23 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Create Clean Flutter Project
+      - name: Create Clean Flutter Project with Firebase
         run: |
-          mv lib/main.dart /tmp/main.dart
+          mkdir -p /tmp/src
+          cp -r lib/* /tmp/src/
           rm -rf lib
           flutter create --project-name gogo .
-          mv /tmp/main.dart lib/main.dart
-          flutter pub add zego_uikit_prebuilt_live_audio_room
+          cp -r /tmp/src/* lib/
+          cp google-services.json android/app/google-services.json
+          flutter pub add firebase_core firebase_auth cloud_firestore google_sign_in zego_uikit_prebuilt_live_audio_room
 
-      - name: Fix Android SDK & Zego Safely
+      - name: Configure Google Services & Android SDK
         run: |
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/g' android/app/build.gradle.kts || true
           sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 37/g' android/app/build.gradle.kts || true
           sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <uses-permission android:name="android.permission.BLUETOOTH" \/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" \/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/id("com.android.application")/id("com.android.application")\n    id("com.google.gms.google-services")/' android/app/build.gradle.kts || true
+          sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false/' android/settings.gradle.kts || true
           find ~/.pub-cache -name "build.gradle" -exec sed -i 's/jcenter()/mavenCentral()/g' {} + || true
           find ~/.pub-cache -name "build.gradle" -exec sed -i 's/compileSdkVersion 3[0-6]/compileSdkVersion 37/g' {} + || true
           find ~/.pub-cache -name "build.gradle" -exec sed -i 's/compileSdk 3[0-6]/compileSdk 37/g' {} + || true
