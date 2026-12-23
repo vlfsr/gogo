@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "1034486115944",
+    "project_id": "gogo-585b2",
+    "storage_bucket": "gogo-585b2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1034486115944:android:38f07eb9ec27ddbcd3d5dd",
+        "android_client_info": {
+          "package_name": "com.example.gogo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1034486115944-bmuc4hr01ak2i2p7v0l975mpd9cech72.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA9BFJfEepAfs0sr1OIjIst_4hIuxAW8Tk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1034486115944-bmuc4hr01ak2i2p7v0l975mpd9cech72.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
