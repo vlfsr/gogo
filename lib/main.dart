@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'home_screen.dart';
 
 void main() async {
@@ -55,6 +54,7 @@ class _LoginScreenState extends State<LoginScreen> {
         'shortId': '$id',
         'name': user.displayName ?? 'مستخدم gogo $id',
         'coins': 1000,
+        'vip': 0,
         'country': 'العراق',
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -64,11 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _googleLogin() async {
     setState(() => _loading = true);
     try {
-      final gUser = await GoogleSignIn().signIn();
-      if (gUser == null) { setState(() => _loading = false); return; }
-      final gAuth = await gUser.authentication;
-      final cred = GoogleAuthProvider.credential(accessToken: gAuth.accessToken, idToken: gAuth.idToken);
-      final res = await FirebaseAuth.instance.signInWithCredential(cred);
+      final res = await FirebaseAuth.instance.signInWithProvider(GoogleAuthProvider());
       if (res.user != null) await _initUser(res.user!);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e')));
