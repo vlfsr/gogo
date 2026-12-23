@@ -22,22 +22,16 @@ jobs:
           mv /tmp/main.dart lib/main.dart
           flutter pub add zego_uikit_prebuilt_live_audio_room
 
-      - name: Fix Android SDK & Subprojects
+      - name: Force SDK 37 on App and All Cached Plugins
         run: |
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/g' android/app/build.gradle.kts || true
           sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 37/g' android/app/build.gradle.kts || true
           sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g' android/app/build.gradle || true
+          sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 37/g' android/app/build.gradle || true
           sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>\n    <uses-permission android:name="android.permission.BLUETOOTH" \/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" \/>\n    <application/' android/app/src/main/AndroidManifest.xml
           find ~/.pub-cache -name "build.gradle" -exec sed -i 's/jcenter()/mavenCentral()/g' {} + || true
-          cat << 'EOF' >> android/build.gradle.kts
-          subprojects {
-              plugins.withId("com.android.library") {
-                  extensions.configure<com.android.build.gradle.BaseExtension>("android") {
-                      compileSdkVersion(37)
-                  }
-              }
-          }
-          EOF
+          find ~/.pub-cache -name "build.gradle" -exec sed -i 's/compileSdkVersion [0-9]*/compileSdkVersion 37/g' {} + || true
+          find ~/.pub-cache -name "build.gradle" -exec sed -i 's/compileSdk [0-9]*/compileSdk 37/g' {} + || true
 
       - name: Build APK
         run: flutter build apk --debug
