@@ -1,172 +1,169 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:zego_uikit_prebuilt_live_audio_room/zego_uikit_prebuilt_live_audio_room.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'home_screen.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   runApp(const GogoApp());
 }
 
 class GogoApp extends StatelessWidget {
   const GogoApp({super.key});
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'gogo',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        primaryColor: const Color(0xFF3B82F6),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF3B82F6),
-          secondary: const Color(0xFF8B5CF6),
-        ),
-        useMaterial3: true,
+      theme: ThemeData.dark().copyWith(
+        scaffoldBackgroundColor: const Color(0xFF0F1021),
+        primaryColor: const Color(0xFF7C4DFF),
       ),
-      home: const HomeScreen(),
+      home: StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          }
+          if (snap.hasData && snap.data != null) return const HomeScreen();
+          return const LoginScreen();
+        },
+      ),
     );
   }
 }
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
-
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  final TextEditingController _nameController = TextEditingController(text: 'Ahmed');
-  final TextEditingController _roomController = TextEditingController(text: 'gogo_101');
-  final String _userId = Random().nextInt(999999).toString();
-  String _selectedCategory = 'دردشة';
+class _LoginScreenState extends State<LoginScreen> {
+  bool _loading = false;
 
-  final List<String> _categories = ['دردشة', 'ألعاب', 'موسيقى', 'رياضة'];
+  Future<void> _initUser(User user) async {
+    final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    if (!(await ref.get()).exists) {
+      final id = 100000 + Random().nextInt(899999);
+      await ref.set({
+        'uid': user.uid,
+        'shortId': '$id',
+        'name': user.displayName ?? 'مستخدم gogo $id',
+        'coins': 1000,
+        'country': 'العراق',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+  }
 
-  void _joinRoom({required bool isHost, required String roomId}) {
-    if (_nameController.text.trim().isEmpty || roomId.trim().isEmpty) return;
+  Future<void> _googleLogin() async {
+    setState(() => _loading = true);
+    try {
+      final gUser = await GoogleSignIn().signIn();
+      if (gUser == null) { setState(() => _loading = false); return; }
+      final gAuth = await gUser.authentication;
+      final cred = GoogleAuthProvider.credential(accessToken: gAuth.accessToken, idToken: gAuth.idToken);
+      final res = await FirebaseAuth.instance.signInWithCredential(cred);
+      if (res.user != null) await _initUser(res.user!);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e')));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => AudioRoomPage(
-          roomID: roomId.trim(),
-          userID: _userId,
-          userName: _nameController.text.trim(),
-          isHost: isHost,
+  Future<void> _guestLogin() async {
+    setState(() => _loading = true);
+    try {
+      final res = await FirebaseAuth.instance.signInAnonymously();
+      if (res.user != null) await _initUser(res.user!);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _phoneDialog() {
+    final phoneCtrl = TextEditingController(text: '+964');
+    final codeCtrl = TextEditingController();
+    String? verId;
+    bool sent = false;
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          backgroundColor: const Color(0xFF1A1B36),
+          title: const Text('الدخول برقم الهاتف', textAlign: TextAlign.right),
+          content: !sent
+              ? TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'الرقم مع رمز الدولة'))
+              : TextField(controller: codeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'رمز SMS')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            ElevatedButton(
+              onPressed: () async {
+                if (!sent) {
+                  await FirebaseAuth.instance.verifyPhoneNumber(
+                    phoneNumber: phoneCtrl.text.trim(),
+                    verificationCompleted: (c) async {
+                      final u = await FirebaseAuth.instance.signInWithCredential(c);
+                      if (u.user != null) await _initUser(u.user!);
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    verificationFailed: (e) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${e.message}'))),
+                    codeSent: (v, _) => setS(() { verId = v; sent = true; }),
+                    codeAutoRetrievalTimeout: (_) {},
+                  );
+                } else if (verId != null) {
+                  final c = PhoneAuthProvider.credential(verificationId: verId!, smsCode: codeCtrl.text.trim());
+                  final u = await FirebaseAuth.instance.signInWithCredential(c);
+                  if (u.user != null) await _initUser(u.user!);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                }
+              },
+              child: Text(sent ? 'تأكيد' : 'إرسال'),
+            ),
+          ],
         ),
       ),
     );
   }
+
+  void _soon(String p) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('زر $p جاهز؛ سنربط مفتاحه لاحقاً')));
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF3B82F6), Color(0xFF8B5CF6)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
+        width: double.infinity,
+        decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF1A0B3B), Color(0xFF0F1021)], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(20.0),
+            padding: const EdgeInsets.symmetric(horizontal: 28),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const SizedBox(height: 20),
-                const Text(
-                  'gogo',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 42,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                const Text(
-                  '«اسمع، اتكلم، تعرّف»',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, color: Colors.white70),
-                ),
-                const SizedBox(height: 30),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    children: [
-                      TextField(
-                        controller: _nameController,
-                        decoration: const InputDecoration(
-                          labelText: 'اسمك المستعار',
-                          prefixIcon: Icon(Icons.person),
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 15),
-                      TextField(
-                        controller: _roomController,
-                        decoration: const InputDecoration(
-                          labelText: 'رمز الغرفة (للدخول أو الإنشاء)',
-                          prefixIcon: Icon(Icons.meeting_room),
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 15),
-                      DropdownButtonFormField<String>(
-                        value: _selectedCategory,
-                        decoration: const InputDecoration(
-                          labelText: 'تصنيف الغرفة',
-                          border: OutlineInputBorder(),
-                        ),
-                        items: _categories.map((cat) {
-                          return DropdownMenuItem(value: cat, child: Text(cat));
-                        }).toList(),
-                        onChanged: (val) => setState(() => _selectedCategory = val!),
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: () => _joinRoom(
-                                isHost: true,
-                                roomId: _roomController.text,
-                              ),
-                              icon: const Icon(Icons.mic),
-                              label: const Text('إنشاء غرفة'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF8B5CF6),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: () => _joinRoom(
-                                isHost: false,
-                                roomId: _roomController.text,
-                              ),
-                              icon: const Icon(Icons.headphones),
-                              label: const Text('انضمام كمستمع'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF3B82F6),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+                const CircleAvatar(radius: 45, backgroundColor: Color(0xFF7C4DFF), child: Icon(Icons.mic_rounded, size: 50, color: Colors.white)),
+                const SizedBox(height: 14),
+                const Text('gogo', style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold)),
+                const Text('اسمع، اتكلم، تعرّف على أصدقاء جدد', style: TextStyle(color: Colors.white70)),
+                const SizedBox(height: 36),
+                if (_loading) const CircularProgressIndicator() else ...[
+                  _btn('الدخول عبر جوجل (Gmail)', Icons.g_mobiledata_rounded, Colors.white, Colors.black87, _googleLogin),
+                  const SizedBox(height: 10),
+                  _btn('الدخول برقم الهاتف (SMS)', Icons.phone_android_rounded, const Color(0xFF00C853), Colors.white, _phoneDialog),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(child: _btn('فيسبوك', Icons.facebook, const Color(0xFF1877F2), Colors.white, () => _soon('فيسبوك'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: _btn('تيك توك', Icons.music_note_rounded, const Color(0xFF252525), Colors.white, () => _soon('تيك توك'))),
+                  ]),
+                  const SizedBox(height: 14),
+                  TextButton.icon(onPressed: _guestLogin, icon: const Icon(Icons.flash_on, color: Colors.amber), label: const Text('دخول سريع كزائر (1000 كوين مجاناً)', style: TextStyle(color: Colors.amber))),
+                ],
               ],
             ),
           ),
@@ -174,35 +171,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-}
 
-class AudioRoomPage extends StatelessWidget {
-  final String roomID;
-  final String userID;
-  final String userName;
-  final bool isHost;
-
-  const AudioRoomPage({
-    super.key,
-    required this.roomID,
-    required this.userID,
-    required this.userName,
-    required this.isHost,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: ZegoUIKitPrebuiltLiveAudioRoom(
-        appID: 1570507309,
-        appSign: '10017d475c162c616aea2813e40e86cbf91adba39a0b1114dd48f70e51fc97a0',
-        userID: userID,
-        userName: userName,
-        roomID: roomID,
-        config: isHost
-            ? ZegoUIKitPrebuiltLiveAudioRoomConfig.host()
-            : ZegoUIKitPrebuiltLiveAudioRoomConfig.audience(),
-      ),
-    );
+  Widget _btn(String label, IconData icon, Color bg, Color fg, VoidCallback onTap) {
+    return SizedBox(width: double.infinity, height: 48, child: ElevatedButton.icon(style: ElevatedButton.styleFrom(backgroundColor: bg, foregroundColor: fg, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))), onPressed: onTap, icon: Icon(icon), label: Text(label, style: const TextStyle(fontWeight: FontWeight.bold))));
   }
 }
