@@ -12,7 +12,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _tab = 0;
+  int _tab = 4;
   String _filter = 'الكل', _country = 'العراق';
   static const Color kBg = Color(0xFF0A0E1A), kCard = Color(0xFF131A2B), kGold = Color(0xFFFFD700), kCyan = Color(0xFF00E5FF);
   final _countries = [{'n': 'الكل', 'f': '🌍'}, {'n': 'العراق', 'f': '🇮🇶'}, {'n': 'سوريا', 'f': '🇸🇾'}, {'n': 'الأردن', 'f': '🇯🇴'}, {'n': 'السعودية', 'f': '🇸🇦'}, {'n': 'مصر', 'f': '🇪🇬'}];
@@ -60,16 +60,16 @@ class _HomeScreenState extends State<HomeScreen> {
         final u = (snap.data?.data() as Map<String, dynamic>?) ?? {'uid': uid, 'name': 'مستخدم gogo', 'coins': 1000, 'vip': 0, 'shortId': '3824366'};
         return Scaffold(
           backgroundColor: kBg,
-          body: SafeArea(child: [_roomTab(u), _discoverTab(), _momentsTab(u), _msgTab(), ProfileScreen(userData: u)][_tab]),
+          body: SafeArea(child: [ProfileScreen(userData: u), _msgTab(), _momentsTab(u), _discoverTab(), _roomTab(u)][_tab]),
           bottomNavigationBar: BottomNavigationBar(
             currentIndex: _tab, onTap: (i) => setState(() => _tab = i), type: BottomNavigationBarType.fixed,
             backgroundColor: const Color(0xFF0E1424), selectedItemColor: kGold, unselectedItemColor: Colors.white54,
             items: const [
-              BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'الغرفة'),
-              BottomNavigationBarItem(icon: Icon(Icons.explore_rounded), label: 'اكتشف'),
-              BottomNavigationBarItem(icon: Icon(Icons.favorite_rounded), label: 'مشاعر'),
-              BottomNavigationBarItem(icon: Icon(Icons.chat_bubble_rounded), label: 'الرسائل'),
               BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'أنا'),
+              BottomNavigationBarItem(icon: Icon(Icons.chat_bubble_rounded), label: 'الرسائل'),
+              BottomNavigationBarItem(icon: Icon(Icons.favorite_rounded), label: 'مشاعر'),
+              BottomNavigationBarItem(icon: Icon(Icons.explore_rounded), label: 'اكتشف'),
+              BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'الغرفة'),
             ],
           ),
         );
@@ -113,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white10)), child: Row(children: [
                 const Icon(Icons.local_fire_department, color: Colors.pinkAccent),
                 const SizedBox(width: 8),
-                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(r['title'] ?? 'غرفة', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)), const SizedBox(height: 4), Text('${r['country']} | ${r['category']} | 📶 ${r['popularity'] ?? 105}', style: const TextStyle(fontSize: 12, color: Colors.white60))])),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(r['title'] ?? 'غرفة', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)), const SizedBox(height: 4), Text('${r['country']} | ${r['category']} | 📶 ${r['popularity'] ?? 105}', style: const TextStyle(fontSize: 12, color: Colors.white60))])),
                 const SizedBox(width: 10),
                 Container(width: 68, height: 68, decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: const Color(0xFF1E293B), image: b64.isNotEmpty ? DecorationImage(image: MemoryImage(base64Decode(b64)), fit: BoxFit.cover) : null), child: b64.isEmpty ? const Icon(Icons.mic, color: kGold, size: 30) : null),
               ])),
@@ -130,4 +130,3 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _msgTab() => ListView(padding: const EdgeInsets.all(14), children: const [ListTile(tileColor: kCard, leading: Icon(Icons.verified_user, color: kCyan), title: Text('إدارة تطبيق gogo', textAlign: TextAlign.right), subtitle: Text('أهلاً بك في الواجهة الليلية الفخمة!', textAlign: TextAlign.right))]);
 }
-
