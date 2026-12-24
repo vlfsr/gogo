@@ -113,3 +113,21 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white10)), child: Row(children: [
                 const Icon(Icons.local_fire_department, color: Colors.pinkAccent),
                 const SizedBox(width: 8),
+                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(r['title'] ?? 'غرفة', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)), const SizedBox(height: 4), Text('${r['country']} | ${r['category']} | 📶 ${r['popularity'] ?? 105}', style: const TextStyle(fontSize: 12, color: Colors.white60))])),
+                const SizedBox(width: 10),
+                Container(width: 68, height: 68, decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: const Color(0xFF1E293B), image: b64.isNotEmpty ? DecorationImage(image: MemoryImage(base64Decode(b64)), fit: BoxFit.cover) : null), child: b64.isEmpty ? const Icon(Icons.mic, color: kGold, size: 30) : null),
+              ])),
+            );
+          });
+        },
+      ),
+    ]),
+  );
+
+  Widget _discoverTab() => GridView.count(padding: const EdgeInsets.all(14), crossAxisCount: 3, crossAxisSpacing: 10, mainAxisSpacing: 10, children: ['نمر 🐯', 'حديقة gogo 🎰', 'طماع 💎', 'هدف عالمي ⚽', 'الفرعون 👑', 'أوليمبوس ⚡', 'السكر 🍬', 'الفيفا 🏆', '1000 ليلة 🕌'].map((g) => Container(decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(14)), child: Center(child: Text(g, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold))))).toList());
+
+  Widget _momentsTab(Map<String, dynamic> u) => Center(child: ElevatedButton.icon(style: ElevatedButton.styleFrom(backgroundColor: kCyan, foregroundColor: Colors.black), onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ساحة اللحظات نشطة'))), icon: const Icon(Icons.auto_awesome), label: const Text('ساحة اللحظات والمنشورات')));
+
+  Widget _msgTab() => ListView(padding: const EdgeInsets.all(14), children: const [ListTile(tileColor: kCard, leading: Icon(Icons.verified_user, color: kCyan), title: Text('إدارة تطبيق gogo', textAlign: TextAlign.right), subtitle: Text('أهلاً بك في الواجهة الليلية الفخمة!', textAlign: TextAlign.right))]);
+}
+
