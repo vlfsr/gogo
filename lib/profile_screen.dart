@@ -33,8 +33,7 @@ class ProfileScreen extends StatelessWidget {
       }
       return null;
     }
-    final bannedWords = ['nsfw', 'nude', 'porn', 'xxx', 'sex'];
-    if (bannedWords.any((w) => name.contains(w))) {
+    if (['nsfw', 'nude', 'porn', 'xxx', 'sex'].any((w) => name.contains(w))) {
       await FirebaseFirestore.instance.collection('users').doc(userData['uid']).update({
         'photoBanUntil': Timestamp.fromDate(DateTime.now().add(const Duration(minutes: 30))),
       });
@@ -43,9 +42,45 @@ class ProfileScreen extends StatelessWidget {
       }
       return null;
     }
-    final bytes = await file.readAsBytes();
-    return base64Encode(bytes);
+    return base64Encode(await file.readAsBytes());
   }
+
+  Widget _badge(String text, Color bg, Color fg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+        child: Text(text, style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.bold)),
+      );
+
+  Widget _quickIcon(IconData icon, String label, Color color) => Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(14)),
+            child: Icon(icon, color: color, size: 24),
+          ),
+          const SizedBox(height: 6),
+          Text(label, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+        ],
+      );
+
+  Widget _menuRow(String title, IconData icon, VoidCallback onTap, {Color color = Colors.white}) => ListTile(
+        onTap: onTap,
+        leading: const Icon(Icons.arrow_back_ios_new, size: 14, color: Colors.white38),
+        trailing: Icon(icon, color: color == Colors.white ? kAccentCyan : color),
+        title: Text(title, textAlign: TextAlign.right, style: TextStyle(color: color, fontSize: 14)),
+      );
+
+  Widget _menuGroup(List<Map<String, dynamic>> items) => Container(
+        decoration: BoxDecoration(color: kCardDark, borderRadius: BorderRadius.circular(16)),
+        child: Column(
+          children: [
+            for (int i = 0; i < items.length; i++) ...[
+              _menuRow(items[i]['title'], items[i]['icon'], () {}),
+              if (i < items.length - 1) const Divider(height: 1, color: Colors.white10),
+            ],
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +93,6 @@ class ProfileScreen extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: Column(
         children: [
-          // رأس صفحة "أنا" (مطابق للصورة 5)
           GestureDetector(
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FullUserProfilePage(userData: userData, onPickImage: () => _pickSafeImage(context)))),
             child: Container(
@@ -89,9 +123,9 @@ class ProfileScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Row(children: [
-                        _badgeChip('VIP $vip', kAccentGold, Colors.black),
+                        _badge('VIP $vip', kAccentGold, Colors.black),
                         const SizedBox(width: 6),
-                        _badgeChip('LV 25', const Color(0xFF00B8A9), Colors.white),
+                        _badge('LV 25', const Color(0xFF00B8A9), Colors.white),
                       ]),
                     ],
                   ),
@@ -107,18 +141,13 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-
-          // بطاقتا المحفظة والمتجر (مطابقة للصورة 5)
           Row(
             children: [
               Expanded(
                 child: Container(
                   height: 82,
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF065F46), Color(0xFF10B981)]),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                  decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF065F46), Color(0xFF10B981)]), borderRadius: BorderRadius.circular(16)),
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -150,7 +179,7 @@ class ProfileScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          Text('💎 0', style: const TextStyle(fontSize: 12, color: Colors.cyanAccent)),
+                          const Text('💎 0', style: TextStyle(fontSize: 12, color: Colors.cyanAccent)),
                           Text('🪙 $coins', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.amber)),
                         ],
                       ),
@@ -161,8 +190,6 @@ class ProfileScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-
-          // شريط الأيقونات الأربعة: SVIP / VIP / بريميوم / غرفتي
           Container(
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(color: kCardDark, borderRadius: BorderRadius.circular(16)),
@@ -177,39 +204,5 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-
-          // القائمة الأولى (عائلتي، CP، اكسب النقود، سجل الزوار)
           _menuGroup([
             {'title': 'عائلتي', 'icon': Icons.shield_outlined},
-            {'title': 'CP', 'icon': Icons.favorite_border},
-            {'title': 'اكسب النقود', 'icon': Icons.monetization_on_outlined},
-            {'title': 'سجل الزوار', 'icon': Icons.access_time},
-          ]),
-          const SizedBox(height: 12),
-
-          // القائمة الثانية (مركز المهام، مكافآت الوافدين الجدد، مركز المضيفين)
-          _menuGroup([
-            {'title': 'مركز المهام', 'icon': Icons.event_available},
-            {'title': 'مكافآت الوافدين الجدد', 'icon': Icons.card_giftcard},
-            {'title': 'مركز المضيفين', 'icon': Icons.headset_mic_outlined},
-          ]),
-          const SizedBox(height: 12),
-
-          // القائمة الثالثة (الملاحظة، الإعدادات، تسجيل الخروج)
-          Container(
-            decoration: BoxDecoration(color: kCardDark, borderRadius: BorderRadius.circular(16)),
-            child: Column(
-              children: [
-                _menuRow('الملاحظة', Icons.help_outline, () {}),
-                const Divider(height: 1, color: Colors.white10),
-                _menuRow('الإعدادات', Icons.settings_outlined, () {}),
-                const Divider(height: 1, color: Colors.white10),
-                _menuRow('تسجيل الخروج', Icons.logout, () => FirebaseAuth.instance.signOut(), color: Colors.redAccent),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
