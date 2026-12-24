@@ -3,8 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:zego_uikit_prebuilt_live_audio_room/zego_uikit_prebuilt_live_audio_room.dart';
 
-const int zegoAppID = 793678180;
-const String zegoAppSign = '738a4f6171b68268437f2c276511508922f2685b8127029671288d2187250a47';
+const int zegoAppID = 1570507309;
+const String zegoAppSign = '10017d475c162c616aea2813e40e86cbf91adba39a0b1114dd48f70e51fc97a0';
 
 class AudioRoomPage extends StatelessWidget {
   final String roomId, hostId, userName;
