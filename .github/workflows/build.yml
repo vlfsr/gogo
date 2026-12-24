@@ -22,7 +22,8 @@ jobs:
           flutter create --project-name gogo .
           cp -r /tmp/src/* lib/
           cp google-services.json android/app/google-services.json
-          flutter pub add firebase_core firebase_auth cloud_firestore google_sign_in zego_uikit zego_uikit_prebuilt_live_audio_room
+          flutter pub add firebase_core firebase_auth cloud_firestore google_sign_in zego_uikit zego_uikit_prebuilt_live_audio_room image_picker
+
           
 
       - name: Configure Google Services & Android SDK
