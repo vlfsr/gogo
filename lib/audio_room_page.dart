@@ -11,6 +11,11 @@ class AudioRoomPage extends StatelessWidget {
   final bool isHost;
   const AudioRoomPage({super.key, required this.roomId, required this.hostId, required this.isHost, required this.userName});
 
+  String _safeZegoId(String rawUid) {
+    final clean = rawUid.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+    return clean.length > 20 ? clean.substring(0, 20) : (clean.isEmpty ? 'user12345' : clean);
+  }
+
   void _giftSheet(BuildContext context) {
     final gifts = [
       {'name': 'وردة 🌹', 'cost': 10},
@@ -70,7 +75,10 @@ class AudioRoomPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final rawUid = FirebaseAuth.instance.currentUser?.uid ?? 'guest001';
+    final zegoUserId = _safeZegoId(rawUid);
+    final safeName = userName.trim().isEmpty ? 'مستخدم gogo' : userName.trim();
+
     return PopScope(
       onPopInvokedWithResult: (didPop, _) async {
         if (isHost) {
@@ -78,13 +86,14 @@ class AudioRoomPage extends StatelessWidget {
         }
       },
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         body: SafeArea(
           child: Stack(children: [
             ZegoUIKitPrebuiltLiveAudioRoom(
               appID: zegoAppID,
               appSign: zegoAppSign,
-              userID: uid,
-              userName: userName,
+              userID: zegoUserId,
+              userName: safeName,
               roomID: roomId,
               config: isHost ? ZegoUIKitPrebuiltLiveAudioRoomConfig.host() : ZegoUIKitPrebuiltLiveAudioRoomConfig.audience(),
             ),
