@@ -3,12 +3,20 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:zego_uikit_prebuilt_live_audio_room/zego_uikit_prebuilt_live_audio_room.dart';
 import 'home_screen.dart';
+import 'audio_room_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
+  await ZegoUIKit().init(appID: zegoAppID, appSign: zegoAppSign);
   runApp(const GogoApp());
+}
+
+String makeSafeZegoId(String rawUid) {
+  final clean = rawUid.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+  return clean.length > 20 ? clean.substring(0, 20) : (clean.isEmpty ? 'user12345' : clean);
 }
 
 class GogoApp extends StatelessWidget {
@@ -28,7 +36,11 @@ class GogoApp extends StatelessWidget {
           if (snap.connectionState == ConnectionState.waiting) {
             return const Scaffold(body: Center(child: CircularProgressIndicator()));
           }
-          if (snap.hasData && snap.data != null) return const HomeScreen();
+          if (snap.hasData && snap.data != null) {
+            final u = snap.data!;
+            ZegoUIKit().login(makeSafeZegoId(u.uid), u.displayName ?? 'مستخدم gogo');
+            return const HomeScreen();
+          }
           return const LoginScreen();
         },
       ),
@@ -47,18 +59,20 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _initUser(User user) async {
     final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    final id = 100000 + Random().nextInt(899999);
+    final name = user.displayName ?? 'مستخدم gogo $id';
     if (!(await ref.get()).exists) {
-      final id = 100000 + Random().nextInt(899999);
       await ref.set({
         'uid': user.uid,
         'shortId': '$id',
-        'name': user.displayName ?? 'مستخدم gogo $id',
+        'name': name,
         'coins': 1000,
         'vip': 0,
         'country': 'العراق',
         'createdAt': FieldValue.serverTimestamp(),
       });
     }
+    ZegoUIKit().login(makeSafeZegoId(user.uid), name);
   }
 
   Future<void> _googleLogin() async {
