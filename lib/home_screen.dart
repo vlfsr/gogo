@@ -1,8 +1,9 @@
-import 'dart:math';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'audio_room_page.dart';
+import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -11,53 +12,96 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  String _selectedCountry = 'الشائع';
-  final _countries = [
-    {'name': 'الشائع', 'flag': '🔥'}, {'name': 'العراق', 'flag': '🇮🇶'}, {'name': 'السعودية', 'flag': '🇸🇦'},
-    {'name': 'مصر', 'flag': '🇪🇬'}, {'name': 'الأردن', 'flag': '🇯🇴'}, {'name': 'الإمارات', 'flag': '🇦🇪'}, {'name': 'سوريا', 'flag': '🇸🇾'},
+  int _tabIndex = 0;
+  String _topFilter = 'الكل';
+  String _selectedCountry = 'العراق';
+
+  static const Color kBgDark = Color(0xFF0A0E1A);
+  static const Color kCardDark = Color(0xFF131A2B);
+  static const Color kAccentGold = Color(0xFFFFD700);
+  static const Color kAccentCyan = Color(0xFF00E5FF);
+
+  final List<Map<String, String>> _countries = [
+    {'name': 'الكل', 'flag': '🌍'},
+    {'name': 'العراق', 'flag': '🇮🇶'},
+    {'name': 'سوريا', 'flag': '🇸🇾'},
+    {'name': 'الأردن', 'flag': '🇯🇴'},
+    {'name': 'السعودية', 'flag': '🇸🇦'},
+    {'name': 'مصر', 'flag': '🇪🇬'},
+    {'name': 'الإمارات', 'flag': '🇦🇪'},
   ];
 
-  void _createRoom(Map<String, dynamic> userData) {
-    final titleCtrl = TextEditingController(text: 'غرفة ${userData['name'] ?? 'gogo'}');
-    String country = 'العراق', cat = 'دردشة';
-    showDialog(
+  void _openCreateRoom(Map<String, dynamic> userData) {
+    final titleCtrl = TextEditingController(text: 'الغرفة الرسمية ${userData['name'] ?? ''}');
+    String country = userData['country'] ?? 'العراق';
+    String tag = 'دردشة';
+    showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: kCardDark,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => AlertDialog(
-          backgroundColor: const Color(0xFF1A1B36),
-          title: const Text('إنشاء غرفة صوتية', textAlign: TextAlign.right),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: titleCtrl, textAlign: TextAlign.right, decoration: const InputDecoration(labelText: 'عنوان الغرفة')),
-            DropdownButtonFormField<String>(
-              value: country, dropdownColor: const Color(0xFF1A1B36), decoration: const InputDecoration(labelText: 'الدولة'),
-              items: ['العراق', 'السعودية', 'مصر', 'الأردن', 'الإمارات', 'سوريا'].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-              onChanged: (v) => setS(() => country = v!),
-            ),
-            DropdownButtonFormField<String>(
-              value: cat, dropdownColor: const Color(0xFF1A1B36), decoration: const InputDecoration(labelText: 'التصنيف'),
-              items: ['دردشة', 'ألعاب', 'موسيقى', 'مسابقات'].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-              onChanged: (v) => setS(() => cat = v!),
-            ),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF7C4DFF)),
-              onPressed: () async {
-                final roomId = 'room_${10000 + Random().nextInt(89999)}';
-                final uid = FirebaseAuth.instance.currentUser!.uid;
-                await FirebaseFirestore.instance.collection('rooms').doc(roomId).set({
-                  'roomId': roomId, 'title': titleCtrl.text.trim().isEmpty ? 'غرفة صوتية' : titleCtrl.text.trim(),
-                  'hostId': uid, 'hostName': userData['name'] ?? 'مضيف', 'country': country, 'category': cat, 'isLive': true, 'createdAt': FieldValue.serverTimestamp(),
-                });
-                if (ctx.mounted) {
-                  Navigator.pop(ctx);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => AudioRoomPage(roomId: roomId, hostId: uid, isHost: true, userName: userData['name'] ?? 'مضيف')));
-                }
-              },
-              child: const Text('ابدأ البث'),
-            ),
-          ],
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.only(left: 20, right: 20, top: 20, bottom: MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('إنشاء غرفتي الصوتية', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kAccentGold)),
+              const SizedBox(height: 14),
+              TextField(controller: titleCtrl, textAlign: TextAlign.right, decoration: const InputDecoration(labelText: 'اسم الغرفة', border: OutlineInputBorder())),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    value: country,
+                    dropdownColor: kCardDark,
+                    decoration: const InputDecoration(labelText: 'الدولة', border: OutlineInputBorder()),
+                    items: _countries.where((c) => c['name'] != 'الكل').map((c) => DropdownMenuItem(value: c['name'], child: Text('${c['flag']} ${c['name']}'))).toList(),
+                    onChanged: (v) => setS(() => country = v ?? 'العراق'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    value: tag,
+                    dropdownColor: kCardDark,
+                    decoration: const InputDecoration(labelText: 'التصنيف', border: OutlineInputBorder()),
+                    items: ['دردشة', 'بابجي', 'غناء', 'كرة القدم', 'مسابقات'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                    onChanged: (v) => setS(() => tag = v ?? 'دردشة'),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: kAccentGold, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                  onPressed: () async {
+                    final uid = FirebaseAuth.instance.currentUser!.uid;
+                    final roomId = 'room_${uid.substring(0, 6)}_${DateTime.now().millisecondsSinceEpoch % 10000}';
+                    await FirebaseFirestore.instance.collection('rooms').doc(roomId).set({
+                      'roomId': roomId,
+                      'hostId': uid,
+                      'hostName': userData['name'] ?? 'مضيف',
+                      'title': titleCtrl.text.trim(),
+                      'country': country,
+                      'category': tag,
+                      'photoB64': userData['photoB64'] ?? '',
+                      'isLive': true,
+                      'popularity': 105,
+                      'createdAt': FieldValue.serverTimestamp(),
+                    });
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => AudioRoomPage(roomId: roomId, hostId: uid, isHost: true, userName: userData['name'] ?? 'مضيف')));
+                    }
+                  },
+                  child: const Text('دخول وبدء البث المباشر', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -68,84 +112,93 @@ class _HomeScreenState extends State<HomeScreen> {
     final uid = FirebaseAuth.instance.currentUser!.uid;
     return StreamBuilder<DocumentSnapshot>(
       stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
-      builder: (context, uSnap) {
-        final userData = (uSnap.data?.data() as Map<String, dynamic>?) ?? {'coins': 0};
+      builder: (context, snap) {
+        final userData = (snap.data?.data() as Map<String, dynamic>?) ?? {'uid': uid, 'name': 'مستخدم gogo', 'coins': 1000, 'vip': 0, 'shortId': '3824366'};
+        final pages = [
+          _buildRoomTab(userData),
+          _buildDiscoverTab(),
+          _buildMomentsTab(userData),
+          _buildMessagesTab(),
+          ProfileScreen(userData: userData),
+        ];
         return Scaffold(
-          appBar: AppBar(
-            backgroundColor: const Color(0xFF15162E),
-            title: Row(children: [
-              const Text('gogo', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24)),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                decoration: BoxDecoration(color: Colors.amber.withOpacity(0.15), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.amber)),
-                child: Row(children: [const Icon(Icons.monetization_on, color: Colors.amber, size: 18), const SizedBox(width: 5), Text('${userData['coins'] ?? 0}', style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold))]),
-              ),
-              IconButton(icon: const Icon(Icons.logout, color: Colors.white70), onPressed: () => FirebaseAuth.instance.signOut()),
-            ]),
+          backgroundColor: kBgDark,
+          body: SafeArea(child: pages[_tabIndex]),
+          bottomNavigationBar: BottomNavigationBar(
+            currentIndex: _tabIndex,
+            onTap: (i) => setState(() => _tabIndex = i),
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: const Color(0xFF0E1424),
+            selectedItemColor: kAccentGold,
+            unselectedItemColor: Colors.white54,
+            selectedFontSize: 12,
+            unselectedFontSize: 11,
+            items: const [
+              BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'الغرفة'),
+              BottomNavigationBarItem(icon: Icon(Icons.explore_rounded), label: 'اكتشف'),
+              BottomNavigationBarItem(icon: Icon(Icons.favorite_rounded), label: 'مشاعر'),
+              BottomNavigationBarItem(icon: Icon(Icons.chat_bubble_rounded), label: 'الرسائل'),
+              BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'أنا'),
+            ],
           ),
-          body: Column(children: [
-            Container(
-              height: 52, color: const Color(0xFF15162E),
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), itemCount: _countries.length,
-                itemBuilder: (context, i) {
-                  final item = _countries[i];
-                  final sel = _selectedCountry == item['name'];
-                  return GestureDetector(
-                    onTap: () => setState(() => _selectedCountry = item['name']!),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 7), padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(color: sel ? const Color(0xFF7C4DFF) : const Color(0xFF222447), borderRadius: BorderRadius.circular(20)),
-                      child: Row(children: [Text(item['flag']!), const SizedBox(width: 6), Text(item['name']!, style: TextStyle(fontWeight: sel ? FontWeight.bold : FontWeight.normal))]),
-                    ),
-                  );
-                },
-              ),
-            ),
-            Expanded(
-              child: StreamBuilder<QuerySnapshot>(
-                stream: _selectedCountry == 'الشائع'
-                    ? FirebaseFirestore.instance.collection('rooms').where('isLive', isEqualTo: true).snapshots()
-                    : FirebaseFirestore.instance.collection('rooms').where('isLive', isEqualTo: true).where('country', isEqualTo: _selectedCountry).snapshots(),
-                builder: (context, rSnap) {
-                  if (rSnap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-                  final docs = rSnap.data?.docs ?? [];
-                  if (docs.isEmpty) return Center(child: Text('لا توجد غرف في $_selectedCountry حالياً\nاضغط بالأسفل لإنشاء غرفة!', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)));
-                  return GridView.builder(
-                    padding: const EdgeInsets.all(12),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 0.95, crossAxisSpacing: 12, mainAxisSpacing: 12),
-                    itemCount: docs.length,
-                    itemBuilder: (context, i) {
-                      final r = docs[i].data() as Map<String, dynamic>;
-                      return GestureDetector(
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AudioRoomPage(roomId: r['roomId'], hostId: r['hostId'] ?? '', isHost: r['hostId'] == uid, userName: userData['name'] ?? 'مستمع'))),
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF252850), Color(0xFF181A36)]), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white12)),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                              Text('${r['country'] ?? '🔥'}', style: const TextStyle(fontSize: 11)),
-                              Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: const Color(0xFF7C4DFF), borderRadius: BorderRadius.circular(10)), child: Text(r['category'] ?? 'دردشة', style: const TextStyle(fontSize: 11))),
-                            ]),
-                            const Spacer(),
-                            const Center(child: CircleAvatar(radius: 26, backgroundColor: Color(0xFF7C4DFF), child: Icon(Icons.headset_mic, color: Colors.white))),
-                            const Spacer(),
-                            Text(r['title'] ?? 'غرفة gogo', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
-                            Text('المضيف: ${r['hostName'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 12)),
-                          ]),
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ]),
-          floatingActionButton: FloatingActionButton.extended(backgroundColor: const Color(0xFF7C4DFF), onPressed: () => _createRoom(userData), icon: const Icon(Icons.add_call), label: const Text('إنشاء غرفة')),
-          floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
         );
       },
     );
   }
-}
+
+  // 1. تبويب الغرفة (مطابق لهيكل الصورة 1 باللون الكحلي الداكن والأسود)
+  Widget _buildRoomTab(Map<String, dynamic> userData) {
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(colors: [Color(0xFF16213E), Color(0xFF0A0E1A)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+            ),
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    IconButton(icon: const Icon(Icons.search, color: Colors.white), onPressed: () {}),
+                    IconButton(icon: const Icon(Icons.add_home_work_outlined, color: kAccentGold), onPressed: () => _openCreateRoom(userData)),
+                    const Spacer(),
+                    for (final t in ['متعلق', 'الشائع', 'الكل'])
+                      GestureDetector(
+                        onTap: () => setState(() => _topFilter = t),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Text(t, style: TextStyle(fontSize: _topFilter == t ? 20 : 15, fontWeight: FontWeight.bold, color: _topFilter == t ? kAccentGold : Colors.white70)),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // عمود الترتيب الجانبي
+                    Container(
+                      width: 62,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(color: kCardDark.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white12)),
+                      child: Column(
+                        children: [
+                          const Text('الترتيب', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: kAccentGold)),
+                          const SizedBox(height: 6),
+                          for (int i = 0; i < 3; i++)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: CircleAvatar(radius: 17, backgroundColor: i == 0 ? kAccentGold : Colors.blueGrey, child: Icon(Icons.person, size: 18, color: i == 0 ? Colors.black : Colors.white)),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    // بنر غرفة الحفلة الرئيسي
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => _openCreateRoom(userData),
+                        child: Container(
+                          height: 155,
+                          decoration: BoxDecoration(
